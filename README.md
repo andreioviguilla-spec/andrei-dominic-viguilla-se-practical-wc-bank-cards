@@ -80,8 +80,4 @@ Codex helped me interpret the Postman responses. I used Postman to turn off onli
 
 ## Part 3: How I would operate
 
-I'd start by tracing how the app reads a card's status and asking the Cards Tribe which parts of that flow we both maintain. I'd request test cards early because they can take several days to arrive.
-
-If a requirement was unclear, I'd give the Product Owner a concrete example, such as “Can a customer unlock a card the bank locked for fraud?” While waiting for an answer, I'd work with the Quality Engineers to test the cases we already understand, including a second lock request and a timeout after the bank accepted a change.
-
-If the Product Owner wanted instant feedback, I'd show “Lock requested” as soon as the bank accepts it and show “Locked” once the bank confirms it has taken effect.
+I'd ask the Cards team to show me how the app checks a card and which code we share. I'd request test cards early. If a rule was unclear, I'd ask the Product Owner a specific question, like “Who can unlock a card flagged for fraud?” Meanwhile, I'd test with the team what happens if someone taps Lock twice or the bank doesn't reply. The app would show “Lock requested” when the bank accepts the request and “Locked” when the lock takes effect.
