@@ -1,83 +1,50 @@
-# WC Bank Cards: Lock/Unlock and Spending Controls
+﻿# WC Bank Cards
 
-A small Node.js service that lets a customer view a card, lock or unlock it, and change its spending controls. It talks to a stub of the bank's Cards Management System (CMS) that is slow, sometimes silent, and applies changes late.
+A Node.js API for viewing, locking and unlocking cards, setting spending limits, and turning online, overseas or ATM transactions on or off.
 
-## 1. Run it
+## Run and test
 
-Requires Node.js 20 or later.
+With Node.js 20 or later, run:
 
-```bash
+```sh
 npm install
-npm start      # http://localhost:3000
 npm test
+npm start
 ```
 
-Try it:
+In Postman, use `http://localhost:3000` and add `X-Customer-Id: cust-1` under **Headers**.
 
-```bash
-curl -H "X-Customer-Id: cust-1" localhost:3000/cards/card-1
-curl -X POST -H "X-Customer-Id: cust-1" localhost:3000/cards/card-1/lock
-curl -X PUT -H "X-Customer-Id: cust-1" -H "Content-Type: application/json" \
-  -d '{"online":true,"overseas":false,"atm":false,"perTransactionLimit":5000}' \
-  localhost:3000/cards/card-1/controls
+| Method | Path | Action |
+| --- | --- | --- |
+| GET | `/cards/card-1` | View current and pending settings |
+| POST | `/cards/card-1/lock` | Lock the card |
+| POST | `/cards/card-1/unlock` | Unlock the card |
+| PUT | `/cards/card-1/controls` | Replace all four controls |
+
+For PUT, select **Body → raw → JSON** and send:
+
+```json
+{"online":false,"overseas":false,"atm":true,"perTransactionLimit":2500}
 ```
 
-`cust-1` owns `card-1` and `card-2`. `cust-2` owns `card-3`, which starts locked. Calls take 1-3 seconds because the stub is slow on purpose.
+## How changes work
 
-| Response | Meaning |
-|---|---|
-| `200` | Read succeeded, or the requested change is already in effect |
-| `202` | The CMS accepted the change, but it is not in effect yet |
-| `400` / `401` / `404` | Invalid input / no customer ID / card doesn't exist or isn't yours |
-| `503 CARD_STATUS_UNAVAILABLE` | We could not read the card, so we show no status |
-| `504 CHANGE_UNCONFIRMED` | We don't know whether the change went through |
+The simulated bank system (CMS) usually replies in 1–3 seconds. Every read checks the CMS. A change can take up to 60 seconds to take effect. A `202` means the request was accepted. Until it takes effect, GET shows the old settings under `status` and `controls`, and the requested change under `pending`. Tapping Lock twice keeps the original deadline.
 
-## 2. Key decisions
+After 4 seconds without a reply, the API retries once. Both attempts use the same request ID so the CMS can recognize a repeat. If both time out, a read returns `503`. A change returns `504` because the bank may already have accepted it. Writes to each card run in order within one server process.
 
-**The CMS is the only source of truth.** `GET` always asks the CMS, and we store no copy of the status. The trade-off is that every read takes 1-3 seconds and fails when the CMS is down. I preferred no answer to a wrong one.
+Only the owner can access a card. Another customer's card returns the same `404` as a missing card. Only the last four digits are stored. The demo accepts whole-peso limits from ₱1 to ₱500,000.
 
-**Current and pending are separate.** `status` and `controls` are what applies to transactions now. `pending` is what was requested but isn't in effect. A lock returns `202` and warns that the card may still work for up to a minute.
+## Before production
 
-**Timeouts: 4 seconds, one retry.** Normal calls take up to 3 seconds. In the worst case a customer waits about 8 seconds, or longer if another change to the same card is ahead of theirs.
+The demo trusts the customer ID header and stores data in memory. I'd add verified sign-in, a record of who changed what, and storage that survives restarts.
 
-**A write timeout is not a failure.** The CMS may have done the work before the response was lost. Both attempts carry the same request ID so a repeat isn't applied twice. If both time out, we say the result is unconfirmed instead of claiming success or failure. *Assumption: the real CMS supports a request ID like this. The brief doesn't say so.*
+I'd ask the Product Owner who can unlock a card flagged for fraud and what limits apply. I'd ask the Tech Lead whether the real CMS recognizes repeat requests and how we can check a change after a timeout.
 
-**Writes to one card run in order.** Otherwise a retried unlock could land after a newer lock and undo it. This works within one server process only.
+## AI use and verification
 
-**Ownership is checked before any CMS call.** Someone else's card and a missing card return the same `404`. CMS references are never returned, and only the last four digits of a card are stored.
+Claude drafted the code, tests and README. Codex helped fix repeated lock requests and added a timing test. In Postman, I lowered a limit from ₱10,000 to ₱2,500 and turned off online purchases. I saw the new settings first under `pending`, then under `controls`. I also checked that `cust-2` could view their own `card-3` and received a `404` for `card-1`.
 
-**`PUT` needs all four controls.** Missing fields are refused, not guessed. Limits are whole pesos from 1 to 500,000, which avoids decimal rounding. The maximum is my placeholder.
+## Working with the squad
 
-## 3. Left out, and what I'd do next
-
-- **Real authentication.** The `X-Customer-Id` header stands in for it and must only be set by a trusted gateway.
-- **Audit log** of who changed what and when. This is my first priority for a regulated app.
-- **Durable storage and ordering across several servers**, using a database or queue.
-- **Following up on unconfirmed or long-pending changes**, with a notification to the customer.
-- **Circuit breaker, rate limits, metrics and alerts** for when the CMS is struggling.
-- **Contract tests** against the real CMS in SIT.
-
-## 4. Questions before production
-
-For the Product Owner:
-1. If the bank locked a card for fraud, how do we stop the customer unlocking it? The brief has only one kind of lock.
-2. Does a lock stop recurring payments, refunds, and transactions already authorised?
-3. What are the real minimum and maximum limits, and do they differ by card type?
-4. Should unlocking or raising a limit need extra verification, such as an OTP?
-5. How does the peso limit apply to overseas purchases in other currencies?
-
-For the Tech Lead:
-1. Does the CMS support request IDs, and can we look up a change by that ID?
-2. Can a change be rejected after it was accepted, or stay `PENDING` beyond 60 seconds?
-3. If two changes are pending, does the newest always win?
-4. Does the Cards Tribe also write to these controls?
-
-## 5. AI usage notes
-
-I used Claude to explain the brief and generate the first version of the code, tests and this README.
-
-Codex helped me interpret the Postman responses. I used Postman to turn off online purchases and lower the limit on card-1 from ₱10,000 to ₱2,500. On my first GET, the current limit was still ₱10,000 and the new settings appeared under `pending.controls`. On a later GET, I saw `online: false` and the ₱2,500 limit under `controls`, with `pending.controls` set to `null`.
-
-## Part 3: How I would operate
-
-I'd ask the Cards team to show me how the app checks a card and which code we share. I'd request test cards early. If a rule was unclear, I'd ask the Product Owner a specific question, like “Who can unlock a card flagged for fraud?” Meanwhile, I'd test with the team what happens if someone taps Lock twice or the bank doesn't reply. The app would show “Lock requested” when the bank accepts the request and “Locked” when the lock takes effect.
+I'd ask the Cards team which code we share and request test cards early. While the Product Owner clarifies open questions, I'd test double taps and missing replies with the testers. For instant feedback, I'd show “Lock requested” when the bank accepts it and “Locked” when it takes effect.
