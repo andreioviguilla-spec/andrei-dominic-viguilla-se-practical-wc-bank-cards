@@ -1,0 +1,15 @@
+{
+  "name": "wc-bank-cards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Card lock/unlock and spending controls backend (practical exam)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.0.0"
+  }
+}
