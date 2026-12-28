@@ -43,7 +43,7 @@ I'd ask the Product Owner who can unlock a card flagged for fraud and what limit
 
 ## AI use and verification
 
-Claude drafted the code, tests and README. Codex helped fix repeated lock requests and added a timing test. In Postman, I lowered a limit from ₱10,000 to ₱2,500 and turned off online purchases. I saw the new settings first under `pending`, then under `controls`. I also checked that `cust-2` could view their own `card-3` and received a `404` for `card-1`.
+Claude drafted the code, tests and README. It helped fix repeated lock requests and added a timing test. In Postman, I lowered a limit from ₱10,000 to ₱2,500 and turned off online purchases. I saw the new settings first under `pending`, then under `controls`. I also checked that `cust-2` could view their own `card-3` and received a `404` for `card-1`.
 
 ## Working with the squad
 
